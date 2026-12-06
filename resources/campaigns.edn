@@ -71,6 +71,16 @@
                      :count-member-free? false ; presence, not value
                      :exclude-self? true}     ; chrislas / noblepayne
 
+   ;; --- explicit inclusions ---
+   ;; Boosts a human vouched for that the matcher cannot read. Each entry names
+   ;; one boost by invoice identifier. Deliberately individuals, not a rule:
+   ;; a pictogram-number rule would guess at intent for every future message.
+   :campaign/include
+   [{:invoice/identifier "373040"
+     :reason "tag written as #\uFE0F\u20E3\uD83D\uDD56\uD83D\uDD5B\uD83D\uDD5B\uD83D\uDD7A (emoji, not keycap digits)"
+     :by "wes"
+     :at 1796585945}]
+
    ;; --- over-goal ---
    ;; Shown only once the goal is met. The flight is the flight; this is what
    ;; the extra buys, in one line. Data, not code, so it can be rewritten

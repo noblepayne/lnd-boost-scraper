@@ -144,10 +144,40 @@
      (or (message-match? msg tag)
          (and (some? also) (episode-matches? also ep))))))
 
+(defn- include-key
+  "The payment-id form of one inclusion entry, or nil when it names nothing."
+  [entry]
+  (cond
+    (nil? entry) nil
+    (string? entry) (str "invoice:" entry)
+    :else (cond
+            (some? (get entry :invoice/identifier)) (str "invoice:" (get entry :invoice/identifier))
+            (some? (get entry :zaprite/order-id)) (str "zaprite:" (get entry :zaprite/order-id))
+            (some? (get entry :db/id)) (str "entity:" (get entry :db/id))
+            :else nil)))
+
+(defn- included-ids
+  "Payment ids for boosts a human explicitly added to the campaign.
+
+   One entry per boost, each naming why. This is the only way to count a boost
+   whose tag a machine cannot read -- a tag written in emoji, or spelled so the
+   containment rule cannot see it. It is deliberately a list of individuals
+   rather than a rule: a rule for pictograms guesses at intent for every future
+   message, and a wrong guess has already been announced to a listener.
+
+   An entry is an invoice identifier string or a map carrying :invoice/identifier,
+   :zaprite/order-id or :db/id, plus whatever :reason/:by/:at note you want.
+
+   Membership is recomputed on every publish, so adding one entry backdates like
+   every other membership fact and removing one is just as clean."
+  [campaign]
+  (into #{} (keep include-key) (get campaign :campaign/include)))
+
 (defn- member?
-  "Membership is two concrete facts, per docs/campaign-goal-spec.md §4.2."
-  [tagged also-episode contribution]
+  "Membership, per docs/campaign-goal-spec.md §4.2 plus explicit inclusions."
+  [tagged also-episode included contribution]
   (or (contains? tagged (:contribution/payment-id contribution))
+      (contains? included (:contribution/payment-id contribution))
       (and (some? also-episode)
            (not (str/blank? (str also-episode)))
            (episode-matches? also-episode (:contribution/episode contribution)))))
@@ -177,8 +207,9 @@
                     (seq (get-in campaign [:campaign/scope :shows]))
                     (assoc :show-regex (shows-regex campaign))))
         tagged (tagged-ids conn opens to (:campaign/tag campaign))
-        also-episode (:campaign/also-episode campaign)]
-    (filterv #(member? tagged also-episode %) all)))
+        also-episode (:campaign/also-episode campaign)
+        included (included-ids campaign)]
+    (filterv #(member? tagged also-episode included %) all)))
 
 ;; ---------------------------------------------------------------------------
 ;; Money — one conversion point, integer in, rounded out.

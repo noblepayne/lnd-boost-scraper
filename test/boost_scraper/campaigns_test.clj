@@ -353,3 +353,52 @@
     (let [c (assoc test-campaign :campaign/scope {:shows #{"lup"}})
           p (progress c NOW RATE)]
       (is (zero? (get-in p [:raised :sats]))))))
+
+;; ---------------------------------------------------------------------------
+;; Explicit inclusions: a human vouching for one boost the matcher cannot read.
+;; ---------------------------------------------------------------------------
+
+(deftest test-inclusion-counts-a-boost-with-no-readable-tag
+  (insert! (boost {:sender "thedudeabides" :sats 400000
+                   :msg "#\uFE0F\u20E3\uD83D\uDD56\uD83D\uDD5B\uD83D\uDD5B\uD83D\uDD7A"
+                   :iid "emoji-1"}))
+  (testing "the emoji tag does not match on its own"
+    (is (= 0 (get-in (progress test-campaign) [:raised :contributions]))))
+  (testing "naming it in the campaign makes it count"
+    (let [with-inclusion (assoc test-campaign
+                                :campaign/include
+                                [{:invoice/identifier "emoji-1"
+                                  :reason "tag written as emoji"
+                                  :by "wes"}])
+          p (progress with-inclusion)]
+      (is (= 1 (get-in p [:raised :contributions])))
+      (is (= 400000 (get-in p [:raised :sats])))
+      (is (= 400.0 (get-in p [:raised :usd])) "400k sats at 100k USD/BTC"))))
+
+(deftest test-inclusion-is-a-list-of-individuals-not-a-rule
+  (insert! (boost {:sender "a" :sats 1000 :msg "no tag" :iid "inc-a"})
+           (boost {:sender "b" :sats 2000 :msg "no tag either" :iid "inc-b"}))
+  (let [p (progress (assoc test-campaign :campaign/include ["inc-a"]))]
+    (is (= 1 (get-in p [:raised :contributions])) "only the named one counts")
+    (is (= 1000 (get-in p [:raised :sats])) "and only its value")))
+
+(deftest test-inclusion-does-not-double-count-a-tagged-boost
+  (insert! (boost {:sender "alice" :sats 1000 :msg "#700club" :iid "twin"}))
+  (let [p (progress (assoc test-campaign :campaign/include ["twin"]))]
+    (is (= 1 (get-in p [:raised :contributions]))
+        "a boost both tagged and included is still one contribution")
+    (is (= 1000 (get-in p [:raised :sats])))))
+
+(deftest test-malformed-inclusion-entries-are-ignored
+  (insert! (boost {:sender "a" :sats 1000 :msg "no tag" :iid "x"}))
+  (let [p (progress (assoc test-campaign
+                           :campaign/include [nil {:reason "names no boost"} ""]))]
+    (is (= 0 (get-in p [:raised :contributions]))
+        "an entry that names no boost cannot match anything")))
+
+(deftest test-inclusion-still-respects-window-and-self-exclusion
+  (insert! (boost {:sender "chrislas" :sats 5000 :msg "no tag" :iid "self-inc"})
+           (boost {:sender "old" :sats 5000 :msg "no tag" :iid "old-inc" :epoch (- OPEN 100)}))
+  (let [p (progress (assoc test-campaign :campaign/include ["self-inc" "old-inc"]))]
+    (is (= 0 (get-in p [:raised :contributions]))
+        "inclusion cannot smuggle in a self-boost or one outside the window")))
