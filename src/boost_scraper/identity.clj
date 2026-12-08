@@ -67,11 +67,18 @@
   (when k (c/handle-class k)))
 
 (defn- display-handle
-  "Most-used variant without an app domain; ties broken alphabetically."
+  "On-air form of a handle.
+
+   Prefer the most-used variant without an app domain; ties broken
+   alphabetically. When every variant carries one (a listener who only ever used
+   Fountain), drop the domain for display — `spooky_satcom@fountain.fm` is not a
+   name you read out. Only whitelisted app domains are stripped, so a real email
+   address still shows in full."
   [handles-classes]
   (let [unsuffixed (not-empty (remove #(str/includes? % "@") (keys handles-classes)))
-        pool (or unsuffixed (keys handles-classes))]
-    (->> pool (sort-by (fn [h] [(- (get handles-classes h)) h])) first)))
+        pool (or unsuffixed (keys handles-classes))
+        chosen (->> pool (sort-by (fn [h] [(- (get handles-classes h)) h])) first)]
+    (c/strip-app-domain chosen)))
 
 (defn group
   "Fold rows by identity key, one entry per person.

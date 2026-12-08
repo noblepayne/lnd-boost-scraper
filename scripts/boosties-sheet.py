@@ -17,8 +17,10 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import os
 import sys
 import urllib.request
+from zoneinfo import ZoneInfo
 
 BASE = "http://100.120.212.39:3223"
 
@@ -36,12 +38,19 @@ def usd(cents):
     return f"${(cents or 0) / 100:,.2f}"
 
 
-def ts(epoch, tz=dt.timezone(dt.timedelta(hours=-8))):
-    return dt.datetime.fromtimestamp(epoch, tz).strftime("%Y-%m-%d %H:%M %Z")
+SHOW_TZ = ZoneInfo("America/Los_Angeles")
+
+
+def ts(epoch):
+    return dt.datetime.fromtimestamp(epoch, SHOW_TZ).strftime("%Y-%m-%d %H:%M %Z")
+
+
+def plural(n, word):
+    return f"{fmt(n)} {word}" + ("" if int(n or 0) == 1 else "s")
 
 
 def row(r, key, each=lambda v: fmt(v)):
-    return f"+ {r['handle']}: {each(r[key])}  ({fmt(r['count'])} boosts)"
+    return f"+ {r['handle']}: {each(r[key])}  ({plural(r['count'], 'boost')})"
 
 
 def sheet(payload, campaign=None, aliases_revision=None):
@@ -69,13 +78,13 @@ def sheet(payload, campaign=None, aliases_revision=None):
 
     w("## Top by number of boosts")
     for r in payload["by-count"]:
-        w(f"+ {r['handle']}: {fmt(r['count'])} boosts  ({fmt(r['sats'])} sats)")
+        w(f"+ {r['handle']}: {plural(r['count'], 'boost')}  ({fmt(r['sats'])} sats)")
     w("")
 
     # --- fiat ------------------------------------------------------------
     w("## Top by fiat (dollars, never converted to sats)")
     for r in payload["fiat"]["by-amount"]:
-        w(f"+ {r['handle']}: {usd(r['fiat-cents'])}  ({fmt(r['count'])} boosts)")
+        w(f"+ {r['handle']}: {usd(r['fiat-cents'])}  ({plural(r['count'], 'boost')})")
     if not payload["fiat"]["by-amount"]:
         w("+ (none)")
     w("")
@@ -83,7 +92,7 @@ def sheet(payload, campaign=None, aliases_revision=None):
     # --- members ---------------------------------------------------------
     w("## Member-free: consistency (ISO weeks)")
     for r in payload["by-weeks"]:
-        w(f"+ {r['handle']}: {fmt(r['weeks'])} weeks  ({fmt(r['count'])} free boosts)")
+        w(f"+ {r['handle']}: {fmt(r['weeks'])} weeks  ({plural(r['count'], 'free boost')})")
     if not payload["by-weeks"]:
         w("+ (none)")
     ties = [r for r in payload["by-weeks"]]
@@ -94,7 +103,7 @@ def sheet(payload, campaign=None, aliases_revision=None):
     # --- streams ---------------------------------------------------------
     w("## Streams (ambient, sats)")
     for r in payload["streams"]["by-sats"]:
-        w(f"+ {r['handle']}: {fmt(r['sats'])} sats  ({fmt(r['count'])} streams)")
+        w(f"+ {r['handle']}: {fmt(r['sats'])} sats  ({plural(r['count'], 'stream')})")
     w("")
 
     # --- biggest ---------------------------------------------------------
@@ -117,7 +126,7 @@ def sheet(payload, campaign=None, aliases_revision=None):
     # --- episodes --------------------------------------------------------
     w("## Most-boosted episodes (by count; untitled excluded)")
     for e in payload.get("episodes", [])[:5]:
-        w(f"+ {e['episode']}: {fmt(e['count'])} boosts  ({fmt(e['sats'])} sats)")
+        w(f"+ {e['episode']}: {plural(e['count'], 'boost')}  ({fmt(e['sats'])} sats)")
     w("")
 
     # --- totals ----------------------------------------------------------
@@ -176,11 +185,16 @@ def main():
     if args.campaign:
         campaign = fetch(f"/api/v1/campaigns/{args.campaign}")
 
-    # The alias config is not exposed over HTTP; fingerprint what the box shipped
-    # so a sheet can be tied to the rules in force when it was generated.
-    revision = hashlib.sha256(
-        json.dumps(payload.get("merges", []), sort_keys=True).encode()
-    ).hexdigest()[:12]
+    # Tie the sheet to the rules in force: fingerprint the alias file that is in
+    # the repo being deployed. A sheet names its own revision so a merge dispute
+    # is answerable later.
+    alias_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                              "..", "resources", "boosties-aliases.edn")
+    try:
+        with open(alias_path, "rb") as fh:
+            revision = hashlib.sha256(fh.read()).hexdigest()[:12]
+    except OSError:
+        revision = None
 
     md = sheet(payload, campaign, revision)
 
