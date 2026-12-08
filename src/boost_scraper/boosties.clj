@@ -272,6 +272,9 @@
         people (count (into #{} (comp (filter #(= :named (:handle-class %))) (map :key))
                             (concat sat-rows stream-rows)))]
     {:show-regex (str (:regex opts ".*"))
+     ;; Digest of the identity rules this server actually applied, so a published
+     ;; sheet names the rules behind its numbers rather than its own checkout.
+     :identity-revision (identity/revision (identity/load-config))
      :since from
      :until to
      :limit limit
