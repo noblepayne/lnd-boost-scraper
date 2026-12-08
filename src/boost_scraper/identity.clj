@@ -55,9 +55,14 @@
    Keys are for grouping only; they are never displayed."
   ([handle] (key-of handle (load-config)))
   ([handle {:keys [aliases split]}]
-   (let [b (base handle)
-         mapped (get aliases b b)]
-     (when (and (some? mapped) (not (str/blank? mapped)) (not (contains? (or split #{}) b)))
+   (let [raw (some-> handle str str/trim str/lower-case)
+         b (base handle)
+         ;; A curated alias may be written either way; look both up so an entry
+         ;; keyed `name@fountain.fm` is not silently dead after domain stripping.
+         mapped (or (get aliases raw) (get aliases b) b)]
+     (when (and (some? mapped) (not (str/blank? mapped))
+                (not (contains? (or split #{}) raw))
+                (not (contains? (or split #{}) b)))
        mapped))))
 
 (defn class-of
@@ -98,6 +103,22 @@
           (mapv (fn [[k rs]]
                   (let [handles (frequencies (map :handle rs))]
                     {:key k
-                     :class (or (class-of k) :unknown)
-                     :handle (or (get (:display config) k) (display-handle handles))
+                     ;; A blank handle is the anonymity bucket, not a fourth
+                     ;; class: its money must reconcile with `anonymous`.
+                     :class (or (class-of k) :anonymous)
+                     :handle (if (nil? k)
+                               "anonymous"
+                               (or (get (:display config) k) (display-handle handles)))
                      :rows rs})))))))
+
+(defn revision
+  "Short stable digest of the identity rules in force.
+
+   Published with a sheet so a merge dispute is answerable: the number names the
+   rules that produced it, taken from the server that computed it."
+  [config]
+  (let [ordered (into (sorted-map)
+                      (map (fn [[k v]] [k (if (set? v) (vec (sort v)) v)]) config))
+        d (.digest (java.security.MessageDigest/getInstance "SHA-256")
+                   (.getBytes (pr-str ordered) "UTF-8"))]
+    (subs (apply str (map #(format "%02x" %) d)) 0 12)))

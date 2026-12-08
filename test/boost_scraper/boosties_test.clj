@@ -273,3 +273,47 @@
     (is (= 1785000000 (:until p)))
     (is (= ["early"] (mapv :handle (:by-sats p))))
     (is (= 100 (:sats (first (:by-sats p)))))))
+
+;; ---------------------------------------------------------------------------
+;; Regressions from the implementation review
+;; ---------------------------------------------------------------------------
+
+(deftest test-people-count-folds-identities
+  ;; The boards fold handles, but the year "people" figure came from the raw
+  ;; handle count, so one listener with an app handle was counted twice. This
+  ;; asserts the published number, which the earlier identity tests never did.
+  (insert! [{:sender "alice" :sats 1000}
+            {:sender "alice@fountain.fm" :sats 500}
+            {:sender "bob" :sats 100}])
+  (let [p (boosties/payload *conn* {:regex "(?i).*unplugged.*"})]
+    (is (= 2 (count (:by-sats p))) "boards fold")
+    (is (= 2 (get-in p [:totals :boosts :people]))
+        "and the totals agree: alice is one person, not two")))
+
+(deftest test-biggest-survives-a-typeless-value
+  ;; A typed fiat row whose cents are zero arrives as nil; `max` over nil used to
+  ;; throw and take the whole endpoint down.
+  (insert! [{:sender "alice" :sats 5000}
+            {:sender "bob" :type :fiat :sats 0 :cents 0}])
+  (let [p (boosties/payload *conn* {:regex "(?i).*unplugged.*"})]
+    (is (= 5000 (get-in p [:biggest :sats :sats])))
+    (is (nil? (get-in p [:biggest :fiat]))
+        "no positive fiat boost means no fiat winner, not an exception")))
+
+(deftest test-weeks-are-iso-weeks-not-epoch-buckets
+  ;; Sunday 2026-06-07 and Monday 2026-06-08 fall in the SAME epoch/604800
+  ;; bucket (boundaries are Thursdays) but DIFFERENT ISO weeks. The old
+  ;; implementation answers 1; ISO weeks answer 2.
+  (insert! [{:sender "alice" :type :member-free :epoch 1780833600}
+            {:sender "alice" :type :member-free :epoch 1780920000}])
+  (let [p (boosties/payload *conn* {:regex "(?i).*unplugged.*"})]
+    (is (= 2 (:weeks (first (:by-weeks p)))))))
+
+(deftest test-blank-handles-are-anonymous-not-a-fourth-class
+  (insert! [{:sender "" :sats 500}
+            {:sender "alice" :sats 1000}])
+  (let [p (boosties/payload *conn* {:regex "(?i).*unplugged.*"})
+        anon (:anonymous p)]
+    (is (= 1 (:events anon)) "the blank handle is reported as anonymous")
+    (is (= 500 (:sats anon)))
+    (is (= 1 (count (:by-sats p))) "and never ranked")))

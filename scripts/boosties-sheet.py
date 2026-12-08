@@ -53,7 +53,7 @@ def row(r, key, each=lambda v: fmt(v)):
     return f"+ {r['handle']}: {each(r[key])}  ({plural(r['count'], 'boost')})"
 
 
-def sheet(payload, campaign=None, aliases_revision=None):
+def sheet(payload, campaign=None, aliases_revision=None, args_until=None):
     out = []
     w = out.append
 
@@ -146,13 +146,15 @@ def sheet(payload, campaign=None, aliases_revision=None):
     # --- campaign --------------------------------------------------------
     if campaign:
         w("## Campaign (subset of the year, not additional money)")
+        live = "read live at pull" if args_until else "same cutoff"
+        w(f"+ Campaign figure: {live}, generated {ts(campaign['generated_at'])}")
         w(f"+ Meter at pull: {usd(campaign['raised']['usd'] * 100)} raised of "
           f"{usd(campaign['goal']['usd'] * 100)}, {fmt(campaign['raised']['contributions'])} contributions")
         w(f"+ Split: fiat {usd(campaign['split']['fiat']['usd'] * 100)}, "
           f"sats {fmt(campaign['split']['sats']['sats'])} = "
           f"{usd(campaign['split']['sats']['usd'] * 100)}")
         if abs(campaign["split"]["sats"]["usd"] + campaign["split"]["fiat"]["usd"]
-               - campaign["raised"]["usd"]) > 0.01:
+               - campaign["raised"]["usd"]) > 0.005:
             w("+ **MISMATCH: split does not reconcile — do not read these numbers**")
         w("")
 
@@ -185,21 +187,18 @@ def main():
     if args.campaign:
         campaign = fetch(f"/api/v1/campaigns/{args.campaign}")
 
-    # Tie the sheet to the rules in force: fingerprint the alias file that is in
-    # the repo being deployed. A sheet names its own revision so a merge dispute
-    # is answerable later.
-    alias_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                              "..", "resources", "boosties-aliases.edn")
-    try:
-        with open(alias_path, "rb") as fh:
-            revision = hashlib.sha256(fh.read()).hexdigest()[:12]
-    except OSError:
-        revision = None
+    # The server publishes the digest of the rules it actually used. Hashing the
+    # local checkout would name revision X while production merged with Y.
+    revision = payload.get("identity-revision")
 
-    md = sheet(payload, campaign, revision)
+    md = sheet(payload, campaign, revision, args.until)
 
     with open(f"{args.out}.json", "w") as fh:
         json.dump(payload, fh, indent=1, sort_keys=True)
+    if campaign is not None:
+        # Without this the campaign line cannot be reproduced or audited later.
+        with open(f"{args.out}-campaign.json", "w") as fh:
+            json.dump(campaign, fh, indent=1, sort_keys=True)
     with open(f"{args.out}.md", "w") as fh:
         fh.write(md)
 

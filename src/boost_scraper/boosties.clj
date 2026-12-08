@@ -79,9 +79,10 @@
   (let [wrapped (mapv (fn [c] {:handle (:contribution/handle c) :c c}) cs)
         groups (identity/group wrapped)]
     (->> groups
-         (map (fn [{:keys [handle class rows]}]
+         (map (fn [{:keys [key handle class rows]}]
                 (let [cs (map :c rows)]
-                  {:handle handle
+                  {:key key
+                   :handle handle
                    :handle-class class
                    :count (count cs)
                    :sats (reduce + 0 (map :contribution/sats cs))
@@ -98,9 +99,10 @@
   (let [wrapped (mapv (fn [r] {:handle (:handle r) :r r}) rows)
         groups (identity/group wrapped)]
     (->> groups
-         (map (fn [{:keys [handle class rows]}]
+         (map (fn [{:keys [key handle class rows]}]
                 (let [rs (map :r rows)]
-                  {:handle handle
+                  {:key key
+                   :handle handle
                    :handle-class class
                    :count (reduce + 0 (map :count rs))
                    :sats (reduce + 0 (map :sats rs))
@@ -163,10 +165,14 @@
   "The single largest boost on a rail, with ties reported rather than hidden.
 
    Sats and fiat are separate calls: there is no honest way to rank one against
-   the other without inventing a conversion policy."
+   the other without inventing a conversion policy.
+
+   Rows with no value on this rail are skipped rather than compared: a typed
+   fiat row whose cents are zero arrives as nil, and `max` over nil throws."
   [cs k]
-  (when (seq cs)
-    (let [top (apply max (map k cs))
+  (let [cs (remove #(nil? (k %)) cs)]
+    (when (seq cs)
+      (let [top (apply max (map k cs))
           ties (filter #(= top (k %)) cs)
           first-one (first (sort-by :contribution/occurred-at ties))]
       {:handle (:contribution/handle first-one)
@@ -175,8 +181,8 @@
        :ties (count ties)
        :sats (when (= :sat (:contribution/type first-one)) (:contribution/sats first-one))
        :fiat-cents (when (= :fiat (:contribution/type first-one)) (:contribution/fiat-cents first-one))
-       :usd (when (= :fiat (:contribution/type first-one))
-              (/ (double (:contribution/fiat-cents first-one)) 100.0))})))
+         :usd (when (= :fiat (:contribution/type first-one))
+                (/ (double (:contribution/fiat-cents first-one)) 100.0))}))))
 
 (defn- by-episode
   "Most-boosted episodes by count. Labels that identify no episode are excluded —
@@ -252,16 +258,19 @@
         fiat-rows (map with-usd (fold-events fiat-boosts))
         member-rows (fold-events member-boosts)
         stream-rows (fold-rows streams)
-        sat-t (summary sat-boosts)
-        fiat-t (summary fiat-boosts)
-        member-t (summary member-boosts)
+        ;; `c/totals` counts distinct RAW handles, which is the pre-fold number.
+        ;; Every published people count is recomputed from folded rows instead,
+        ;; or one listener with two app handles inflates the audience.
+        named-count (fn [rows] (count (filter #(= :named (:handle-class %)) rows)))
+        sat-t (assoc (summary sat-boosts) :people (named-count sat-rows))
+        fiat-t (assoc (summary fiat-boosts) :people (named-count fiat-rows))
+        member-t (assoc (summary member-boosts) :people (named-count member-rows))
         stream-t {:events (reduce + 0 (map :count stream-rows))
                   :sats (reduce + 0 (map :sats stream-rows))
                   :fiat-cents 0
-                  :people (count (ranked stream-rows))}
-        people (count (into (into #{} (comp (filter #(= :named (:handle-class %))) (map :handle)) sat-rows)
-                            (comp (filter #(= :named (:handle-class %))) (map :handle))
-                            stream-rows))]
+                  :people (named-count stream-rows)}
+        people (count (into #{} (comp (filter #(= :named (:handle-class %))) (map :key))
+                            (concat sat-rows stream-rows)))]
     {:show-regex (str (:regex opts ".*"))
      :since from
      :until to
