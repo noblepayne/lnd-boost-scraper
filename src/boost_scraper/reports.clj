@@ -223,6 +223,7 @@
             :where
             [(datalevin.core/q
               [:find [(d/pull ?e [:boostagram/sender_name_normalized
+                                  :boostagram/app_name
                                   :boostagram/amount_fiat_cents
                                   :boostagram/amount_fiat_currency
                                   :boostagram/payment_rail
@@ -253,6 +254,7 @@
             :where
             [(datalevin.core/q
               [:find [(d/pull ?e [:boostagram/sender_name_normalized
+                                  :boostagram/app_name
                                   :boostagram/payment_rail
                                   :boostagram/memberful_member_id
                                   :boostagram/podcast
