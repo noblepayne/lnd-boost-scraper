@@ -568,7 +568,7 @@
                      (str "\n+ " app
                           (when (= :rail bucket) " [rail]")
                           (when (= :junk bucket) " [junk]")
-                          ": " (int-comma boosts) " boosts"
+                          ": " (int-comma boosts) (if (= 1 boosts) " boost" " boosts")
                           (when (< 0 boosts)
                             (str " (" (format "%.1f" (* 100.0 (/ boosts total-boosts))) "%)"))
                           " — " (int-comma sats) " sats"
@@ -701,8 +701,9 @@
             (str "\n+ Total Member Free Boosts: " (int-comma free-count)
                  " (" (int-comma free-senders) " member"
                  (when (not= 1 free-senders) "s") ")"))))
-       (format-app-section (app-breakdown (mapcat :boosts (concat ballers boosts thanks)))
-                           (reduce + 0 (map :count (concat ballers boosts thanks))))
+       (let [all-batches (concat ballers boosts thanks fiat-boosts member-free-boosts)]
+         (format-app-section (app-breakdown (mapcat :boosts all-batches))
+                             (reduce + 0 (map :count all-batches))))
        (format-campaign-section (campaign-summary {:ballers ballers :boosts boosts
                                                     :thanks thanks
                                                     :fiat-boosts fiat-boosts
