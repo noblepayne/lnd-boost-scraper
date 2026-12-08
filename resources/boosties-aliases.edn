@@ -1,0 +1,24 @@
+;; Curated identity aliases for the Boosties leaderboard.
+;;
+;; Only syntax that the data cannot establish goes here. A rule merges app
+;; handles (`name@fountain.fm`); a human has to say that `bob smith` and
+;; `bobsmith` are one person, because they might not be.
+;;
+;; :aliases — exact normalised handle -> canonical key
+;; :split   — exact normalised handle that must NOT be merged by any alias
+;; :display — canonical key -> on-air name
+;;
+;; Reviewed 2026-12-08: greg, magnolia and thedudeabides confirmed as one person
+;; each by looking at their boost dates and apps.
+
+{:aliases
+ {"gregthelawyer@fountain.fm" "greg the lawyer"
+  "gregthelawyer"            "greg the lawyer"
+  "magnolia mayhem"          "magnolia_mayhem"
+  "magnolia_mayhem@fountain.fm" "magnolia_mayhem"
+  "thedudeabides@fountain.fm" "thedudeabides"}
+
+ :split #{}
+
+ :display
+ {"greg the lawyer" "greg the lawyer"}}

@@ -509,6 +509,72 @@
                   :sats (reduce + (map :sats rows))
                   :fiat-cents (reduce + (map :fiat-cents rows))})))))
 
+(def ^:private rail-labels
+  "Names our own ingest paths hardcode; they are not podcast players."
+  #{"zaprite" "memberful (free)"})
+
+(def ^:private junk-labels
+  "Not an app: manual tooling and test values seen in the wild."
+  #{"lncli" "boostbridge" "boostagram" "opencode"})
+
+(defn app-bucket
+  "Which kind of thing an app_name is.
+
+   Zaprite and Memberful are set by our own scrapers, so calling them 'apps'
+   next to Fountain would present two taxonomies as one."
+  [app]
+  (let [a (some-> app str/trim str/lower-case)]
+    (cond
+      (str/blank? a) :missing
+      (contains? rail-labels a) :rail
+      (contains? junk-labels a) :junk
+      :else :player)))
+
+(defn app-breakdown
+  "Per-app totals for the report window, bucketed by what the value actually is.
+
+   Grouped case- and whitespace-insensitively, displayed with the most-used
+   spelling so \"Fountain\" does not become \"fountain\" on air. Sorted by boosts
+   then sats. Nothing is dropped: missing and junk are rows like any other."
+  [boosts]
+  (let [label (fn [b]
+                (let [a (some-> (:boostagram/app_name b) str str/trim)]
+                  (when-not (str/blank? a) a)))
+        groups (group-by (fn [b] (some-> (label b) str/lower-case)) boosts)]
+    (->> groups
+         (map (fn [[k xs]]
+                (let [spellings (frequencies (keep label xs))
+                      shown (or (->> spellings
+                                     (sort-by (fn [[h n]] [(- n) h]))
+                                     ffirst)
+                                "(missing)")]
+                  {:app shown
+                   :bucket (app-bucket k)
+                   :boosts (count xs)
+                   :sats (reduce + 0 (map #(long (or (:boostagram/value_sat_total %) 0)) xs))
+                   :fiat-cents (reduce + 0 (map #(long (or (:boostagram/amount_fiat_cents %) 0)) xs))})))
+         (sort-by (juxt (comp - :boosts) (comp - :sats) :app))
+         vec)))
+
+(defn format-app-section
+  "One table, three columns, and an explicit denominator. No per-app averages:
+   a small sample says nothing about an app's quality."
+  [rows total-boosts]
+  (when (seq rows)
+    (str "\n\n## Apps"
+         "\n+ Boosts by source app (" (int-comma total-boosts) " boosts total)"
+         (str/join ""
+                   (for [{:keys [app bucket boosts sats fiat-cents]} rows]
+                     (str "\n+ " app
+                          (when (= :rail bucket) " [rail]")
+                          (when (= :junk bucket) " [junk]")
+                          ": " (int-comma boosts) " boosts"
+                          (when (< 0 boosts)
+                            (str " (" (format "%.1f" (* 100.0 (/ boosts total-boosts))) "%)"))
+                          " — " (int-comma sats) " sats"
+                          (when (pos? fiat-cents)
+                            (str ", $" (format "%.2f" (/ fiat-cents 100.0)) " fiat"))))))))
+
 (defn format-campaign-section [summary]
   (when (seq summary)
     (str "\n\n## Campaigns"
@@ -635,6 +701,8 @@
             (str "\n+ Total Member Free Boosts: " (int-comma free-count)
                  " (" (int-comma free-senders) " member"
                  (when (not= 1 free-senders) "s") ")"))))
+       (format-app-section (app-breakdown (mapcat :boosts (concat ballers boosts thanks)))
+                           (reduce + 0 (map :count (concat ballers boosts thanks))))
        (format-campaign-section (campaign-summary {:ballers ballers :boosts boosts
                                                     :thanks thanks
                                                     :fiat-boosts fiat-boosts

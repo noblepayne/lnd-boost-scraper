@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""Render the Boosties lead sheet from one frozen API payload.
+
+Numbers drift while a show is on air, so the sheet is built from a single saved
+response with an explicit cutoff. Everything printed comes from that file; the
+markdown and the JSON are kept together so a challenged number can be traced.
+
+Usage:
+  python3 scripts/boosties-sheet.py --show lup
+  python3 scripts/boosties-sheet.py --show lup --until 1797000000 --out /tmp/boosties
+  python3 scripts/boosties-sheet.py --show lup --campaign lup-700-brent
+
+Writes <out>.md and <out>.json. Prints the sheet to stdout as well.
+"""
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import sys
+import urllib.request
+
+BASE = "http://100.120.212.39:3223"
+
+
+def fetch(path, timeout=180):
+    with urllib.request.urlopen(f"{BASE}{path}", timeout=timeout) as r:
+        return json.load(r)
+
+
+def fmt(n):
+    return f"{int(n or 0):,}"
+
+
+def usd(cents):
+    return f"${(cents or 0) / 100:,.2f}"
+
+
+def ts(epoch, tz=dt.timezone(dt.timedelta(hours=-8))):
+    return dt.datetime.fromtimestamp(epoch, tz).strftime("%Y-%m-%d %H:%M %Z")
+
+
+def row(r, key, each=lambda v: fmt(v)):
+    return f"+ {r['handle']}: {each(r[key])}  ({fmt(r['count'])} boosts)"
+
+
+def sheet(payload, campaign=None, aliases_revision=None):
+    out = []
+    w = out.append
+
+    w("# Boosties")
+    w("")
+    show = payload.get("show-regex", ".*")
+    w(f"+ Show: `{show}`")
+    w(f"+ Window: {ts(payload['since'])} → **{ts(payload['until'])}** (frozen)")
+    w(f"+ Sats and fiat are separate rails and are never added together.")
+    if aliases_revision:
+        w(f"+ Identity aliases: `{aliases_revision}`")
+    w("")
+
+    # --- sat leaderboard -------------------------------------------------
+    w("## Top by sats")
+    if payload["by-sats"]:
+        for r in payload["by-sats"]:
+            w(row(r, "sats"))
+    else:
+        w("+ (none)")
+    w("")
+
+    w("## Top by number of boosts")
+    for r in payload["by-count"]:
+        w(f"+ {r['handle']}: {fmt(r['count'])} boosts  ({fmt(r['sats'])} sats)")
+    w("")
+
+    # --- fiat ------------------------------------------------------------
+    w("## Top by fiat (dollars, never converted to sats)")
+    for r in payload["fiat"]["by-amount"]:
+        w(f"+ {r['handle']}: {usd(r['fiat-cents'])}  ({fmt(r['count'])} boosts)")
+    if not payload["fiat"]["by-amount"]:
+        w("+ (none)")
+    w("")
+
+    # --- members ---------------------------------------------------------
+    w("## Member-free: consistency (ISO weeks)")
+    for r in payload["by-weeks"]:
+        w(f"+ {r['handle']}: {fmt(r['weeks'])} weeks  ({fmt(r['count'])} free boosts)")
+    if not payload["by-weeks"]:
+        w("+ (none)")
+    ties = [r for r in payload["by-weeks"]]
+    if len(ties) > 1 and ties[0]["weeks"] == ties[1]["weeks"]:
+        w(f"+ **Tie at {ties[0]['weeks']} weeks** — call it on air")
+    w("")
+
+    # --- streams ---------------------------------------------------------
+    w("## Streams (ambient, sats)")
+    for r in payload["streams"]["by-sats"]:
+        w(f"+ {r['handle']}: {fmt(r['sats'])} sats  ({fmt(r['count'])} streams)")
+    w("")
+
+    # --- biggest ---------------------------------------------------------
+    w("## Biggest single boost (per rail — not comparable)")
+    b = payload.get("biggest", {})
+    s = b.get("sats")
+    if s:
+        w(f"+ Sats: {s['handle']}, {fmt(s['sats'])} sats"
+          + (f" — tie, {s['ties']} at this amount" if s.get("ties", 1) > 1 else ""))
+        if s.get("episode"):
+            w(f"  + on {s['episode']}")
+    f = b.get("fiat")
+    if f:
+        w(f"+ Fiat: {f['handle']}, {usd(f['fiat-cents'])}"
+          + (f" — tie, {f['ties']} at this amount" if f.get("ties", 1) > 1 else ""))
+        if f.get("episode"):
+            w(f"  + on {f['episode']}")
+    w("")
+
+    # --- episodes --------------------------------------------------------
+    w("## Most-boosted episodes (by count; untitled excluded)")
+    for e in payload.get("episodes", [])[:5]:
+        w(f"+ {e['episode']}: {fmt(e['count'])} boosts  ({fmt(e['sats'])} sats)")
+    w("")
+
+    # --- totals ----------------------------------------------------------
+    t = payload["totals"]
+    w("## Year totals")
+    w(f"+ Boosts: {fmt(t['boosts']['events'])} from {fmt(t['boosts']['people'])} people, "
+      f"{fmt(t['boosts']['sats'])} sats")
+    w(f"+ Fiat: {fmt(t['fiat']['events'])} from {fmt(t['fiat']['people'])} people, "
+      f"{usd(t['fiat']['fiat-cents'])}")
+    w(f"+ Member-free: {fmt(t['members']['events'])} from {fmt(t['members']['people'])} people "
+      f"(no amount by design)")
+    w(f"+ Streams: {fmt(t['streams']['events'])} events, {fmt(t['streams']['sats'])} sats")
+    w(f"+ Anonymous bucket (money counts, never ranked): {fmt(payload['anonymous']['events'])} events, "
+      f"{fmt(payload['anonymous']['sats'])} sats, {usd(payload['anonymous']['fiat-cents'])}")
+    w("")
+
+    # --- campaign --------------------------------------------------------
+    if campaign:
+        w("## Campaign (subset of the year, not additional money)")
+        w(f"+ Meter at pull: {usd(campaign['raised']['usd'] * 100)} raised of "
+          f"{usd(campaign['goal']['usd'] * 100)}, {fmt(campaign['raised']['contributions'])} contributions")
+        w(f"+ Split: fiat {usd(campaign['split']['fiat']['usd'] * 100)}, "
+          f"sats {fmt(campaign['split']['sats']['sats'])} = "
+          f"{usd(campaign['split']['sats']['usd'] * 100)}")
+        if abs(campaign["split"]["sats"]["usd"] + campaign["split"]["fiat"]["usd"]
+               - campaign["raised"]["usd"]) > 0.01:
+            w("+ **MISMATCH: split does not reconcile — do not read these numbers**")
+        w("")
+
+    # --- merges ----------------------------------------------------------
+    merges = payload.get("merges", [])
+    if merges:
+        w("## Identity merges performed (veto any that look wrong)")
+        for m in merges:
+            variants = ", ".join(f"`{h}`×{n}" for h, n in m["variants"])
+            w(f"+ {m['handle']} ← {variants}")
+        w("")
+
+    return "\n".join(out) + "\n"
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--show", default="lup")
+    ap.add_argument("--until", type=int, default=None, help="freeze the window at this epoch")
+    ap.add_argument("--campaign", default=None, help="campaign slug to report as a subset")
+    ap.add_argument("--out", default="/tmp/boosties")
+    args = ap.parse_args()
+
+    q = f"/api/v1/boosties?show={args.show}&limit=10"
+    if args.until:
+        q += f"&until={args.until}"
+    payload = fetch(q)
+
+    campaign = None
+    if args.campaign:
+        campaign = fetch(f"/api/v1/campaigns/{args.campaign}")
+
+    # The alias config is not exposed over HTTP; fingerprint what the box shipped
+    # so a sheet can be tied to the rules in force when it was generated.
+    revision = hashlib.sha256(
+        json.dumps(payload.get("merges", []), sort_keys=True).encode()
+    ).hexdigest()[:12]
+
+    md = sheet(payload, campaign, revision)
+
+    with open(f"{args.out}.json", "w") as fh:
+        json.dump(payload, fh, indent=1, sort_keys=True)
+    with open(f"{args.out}.md", "w") as fh:
+        fh.write(md)
+
+    sys.stdout.write(md)
+    sys.stderr.write(f"\nwrote {args.out}.md and {args.out}.json\n")
+
+
+if __name__ == "__main__":
+    main()

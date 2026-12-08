@@ -24,7 +24,7 @@
 (use-fixtures :each each-test-db)
 
 (defn- make-boost
-  [{:keys [sender podcast action sats type cents epoch identifier]
+  [{:keys [sender podcast action sats type cents epoch identifier episode app]
     :or   {podcast "LINUX Unplugged" action "boost" type :sat
            ;; 2026-06-01T00:00Z — comfortably inside the default 2026 window
            epoch 1780272000
@@ -36,8 +36,10 @@
            :boostagram/sender_name_normalized sender
            :boostagram/value_sat_total (or sats 0)
            :boostagram/type type
+           :boostagram/episode (or episode "693: Two Cities, One Linux")
            :scraper/source "lnd"}
-    cents (assoc :boostagram/amount_fiat_cents cents)))
+    cents (assoc :boostagram/amount_fiat_cents cents)
+    app (assoc :boostagram/app_name app)))
 
 (defn- insert! [rows] (d/transact! *conn* (mapv make-boost rows)))
 
@@ -180,3 +182,94 @@
     (testing "defaults: since 2026-01-01 (LA), limit 10"
       (is (= boosties/default-since (:since p)))
       (is (= 10 (:limit p))))))
+
+;; ---------------------------------------------------------------------------
+;; Identity: one listener, several handles
+;; ---------------------------------------------------------------------------
+
+(deftest test-one-person-across-app-handles
+  (insert! [{:sender "alice" :sats 1000}
+            {:sender "alice@fountain.fm" :sats 500}])
+  (let [p (boosties/payload *conn* {:regex "(?i).*unplugged.*"})]
+    (is (= 1 (count (:by-sats p))) "one person, not two")
+    (is (= 1500 (:sats (first (:by-sats p)))))
+    (is (= 2 (:count (first (:by-sats p)))))
+    (is (= "alice" (:handle (first (:by-sats p))))
+        "display prefers the variant without an app domain")))
+
+(deftest test-weeks-union-across-handles
+  ;; Two handles, both boosting in the SAME ISO week: that is one week of
+  ;; showing up, not two. Summing per-handle week counts would say 2.
+  (insert! [{:sender "alice" :type :member-free
+             :epoch 1780272000                     ; 2026-06-01Z
+             :episode "693: Two Cities, One Linux"}
+            {:sender "alice@fountain.fm" :type :member-free
+             :epoch (+ 1780272000 3600)}])         ; same day
+  (let [p (boosties/payload *conn* {:regex "(?i).*unplugged.*"})]
+    (is (= 1 (:weeks (first (:by-weeks p)))) "same week unions to 1")
+    (is (= 2 (:count (first (get-in p [:members :by-count])))) "both boosts still count")))
+
+(deftest test-weeks-count-distinct-iso-weeks
+  (insert! [{:sender "alice" :type :member-free :epoch 1780272000}    ; week 23
+            {:sender "alice" :type :member-free :epoch (+ 1780272000 (* 7 86400))}])
+  (let [p (boosties/payload *conn* {:regex "(?i).*unplugged.*"})]
+    (is (= 2 (:weeks (first (:by-weeks p)))))))
+
+(deftest test-shared-alias-merges-curated-variants
+  ;; The shipped aliases resource says these are one person.
+  (insert! [{:sender "greg the lawyer" :sats 1000}
+            {:sender "gregthelawyer@fountain.fm" :sats 500}])
+  (let [p (boosties/payload *conn* {:regex "(?i).*unplugged.*"})]
+    (is (= 1 (count (:by-sats p))))
+    (is (= 1500 (:sats (first (:by-sats p)))))))
+
+(deftest test-non-app-domain-is-not-stripped
+  ;; alice@gmail.com is not an app namespace we recognise; it could be someone
+  ;; else entirely. Never merge on the strength of an arbitrary domain.
+  (insert! [{:sender "alice" :sats 1000}
+            {:sender "alice@gmail.com" :sats 500}])
+  (let [p (boosties/payload *conn* {:regex "(?i).*unplugged.*"})]
+    (is (= 2 (count (:by-sats p))) "two rows, because nothing establishes one person")))
+
+(deftest test-self-exclusion-survives-an-app-handle
+  (insert! [{:sender "alice" :sats 1000}
+            {:sender "noblepayne@fountain.fm" :sats 9999}])
+  (testing "a host boosting from an app handle is still a host"
+    (is (= ["alice"] (mapv :handle (:by-sats (boosties/payload *conn* {:regex "(?i).*unplugged.*"})))))))
+
+;; ---------------------------------------------------------------------------
+;; Biggest single boost, and episodes
+;; ---------------------------------------------------------------------------
+
+(deftest test-biggest-is-per-rail-and-reports-ties
+  (insert! [{:sender "alice" :sats 100000}
+            {:sender "bob" :sats 100000}          ; tie on the sat rail
+            {:sender "carol" :type :fiat :sats 0 :cents 25000}])
+  (let [p (boosties/payload *conn* {:regex "(?i).*unplugged.*"})]
+    (testing "sat rail"
+      (is (= 100000 (get-in p [:biggest :sats :sats])))
+      (is (= 2 (get-in p [:biggest :sats :ties])) "a tie is reported, not hidden"))
+    (testing "fiat rail is separate and never compared to sats"
+      (is (= 25000 (get-in p [:biggest :fiat :fiat-cents])))
+      (is (= 250.0 (get-in p [:biggest :fiat :usd])))
+      (is (nil? (get-in p [:biggest :fiat :sats]))))))
+
+(deftest test-most-boosted-episode-excludes-untitled
+  (insert! [{:sender "a" :episode "" :sats 10}
+            {:sender "b" :episode "" :sats 10}
+            {:sender "c" :episode "Untitled Episode" :sats 10}
+            {:sender "d" :episode "671: Windows Without Windows" :sats 10}
+            {:sender "e" :episode "671: Windows Without Windows" :sats 10}])
+  (let [p (boosties/payload *conn* {:regex "(?i).*unplugged.*"})]
+    (is (= "671: Windows Without Windows" (:episode (first (:episodes p))))
+        "a blank or untitled label must not win the award")
+    (is (= 2 (:count (first (:episodes p)))))))
+
+(deftest test-until-epoch-freezes-the-window
+  (insert! [{:sender "early" :sats 100 :epoch 1780272000}
+            {:sender "late"  :sats 200 :epoch 1790000000}])
+  (let [p (boosties/payload *conn* {:regex "(?i).*unplugged.*"
+                                    :until-epoch 1785000000})]
+    (is (= 1785000000 (:until p)))
+    (is (= ["early"] (mapv :handle (:by-sats p))))
+    (is (= 100 (:sats (first (:by-sats p)))))))

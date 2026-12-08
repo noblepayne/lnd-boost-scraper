@@ -257,10 +257,13 @@
    ;; Fresh numbers are one curl away; no REPL needed.
    ["/api/v1/boosties"
     {:get {:handler (fn [request]
-                      (let [{{:strs [show since limit include-self]} :params} request
+                      (let [{{:strs [show since until limit include-self]} :params} request
                             show (or show "lup")
                             show-regex (safe-regex-for show)
                             since (when since (try (Long/parseLong since) (catch NumberFormatException _ nil)))
+                            ;; `until` freezes the window so a published sheet can
+                            ;; be reproduced exactly after the show has moved on.
+                            until (when until (try (Long/parseLong until) (catch NumberFormatException _ nil)))
                             limit (when limit (try (Long/parseLong limit) (catch NumberFormatException _ nil)))
                             include-self? (= include-self "true")]
                         (if-not show-regex
@@ -272,6 +275,7 @@
                                                            (cond-> {:regex show-regex
                                                                     :include-self? include-self?}
                                                              since (assoc :since-epoch since)
+                                                             until (assoc :until-epoch until)
                                                              limit (assoc :limit limit)))]
                               {:status 200
                                :headers {"content-type" "application/json"}

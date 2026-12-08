@@ -28,6 +28,31 @@
   "Hosts whose own boosts are excluded from public lenses."
   #{"chrislas" "noblepayne"})
 
+(def app-domains
+  "Namespaces that are app identities rather than people. Lowercase, no `@`.
+   Used to recover the person from `name@app`, and to catch a host boosting from
+   an app handle (`noblepayne@fountain.fm`), which a raw string compare misses."
+  #{"fountain.fm"})
+
+(defn strip-app-domain
+  "Remove a trailing @<whitelisted-app-domain> when present; otherwise identity."
+  [handle]
+  (if-let [h (some-> handle str)]
+    (if-let [at (clojure.string/last-index-of h "@")]
+      (let [local (subs h 0 at)
+            domain (clojure.string/lower-case (subs h (inc at)))]
+        (if (and (seq local) (contains? app-domains domain)) local h))
+      h)
+    handle))
+
+(defn self-boost?
+  "Is this handle one of the hosts, once an app namespace is removed?
+
+   Checked on the stripped form so a host boosting from an app cannot slip past
+   `exclude-self?` by arriving as `noblepayne@fountain.fm`."
+  [handle]
+  (contains? self-boosters (some-> handle strip-app-domain clojure.string/lower-case str/trim)))
+
 (defn handle-class
   "Classify a handle so lenses can rank real people without losing real money.
 
@@ -126,7 +151,7 @@
                    (and (not include-auto?) (auto-generated-handle? handle))))
          (remove (fn [{:keys [handle]}]
                    (and exclude-self?
-                        (contains? self-boosters (some-> handle str/lower-case)))))
+                        (self-boost? handle))))
          vec)))
 
 (defn- ->contribution
@@ -184,7 +209,7 @@
                    (and (not include-auto?) (auto-generated-handle? handle))))
          (remove (fn [{:keys [:contribution/handle]}]
                    (and exclude-self?
-                        (contains? self-boosters (some-> handle str/lower-case)))))
+                        (self-boost? handle))))
          ;; Deterministic order BEFORE dedupe so "first sighting wins" is
          ;; reproducible across runs (query result order is not guaranteed).
          (sort-by (juxt :contribution/occurred-at

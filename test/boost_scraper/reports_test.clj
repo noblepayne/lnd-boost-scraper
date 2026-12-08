@@ -1556,3 +1556,41 @@
                                 assoc :boostagram/episode "700: The Big One")]
     (is (= 1 (count (get-in (reports/annotate-campaigns with-episode) [:boosts 0 :boosts 0 :campaign/labels])))
         "a boost on the finale episode counts without a tag")))
+
+;; ============================================================================
+;; App breakdown: players, rails, junk, missing
+;; ============================================================================
+
+(deftest test-app-bucket-separates-rails-from-players
+  (is (= :player (reports/app-bucket "Fountain")))
+  (is (= :player (reports/app-bucket "  Podverse ")) "trimmed, case-insensitive")
+  (is (= :rail   (reports/app-bucket "Zaprite")))
+  (is (= :rail   (reports/app-bucket "Memberful (Free)")))
+  (is (= :junk   (reports/app-bucket "lncli")))
+  (is (= :missing (reports/app-bucket nil)))
+  (is (= :missing (reports/app-bucket "   "))))
+
+(deftest test-app-breakdown-totals-and-buckets
+  (let [boosts [{:boostagram/app_name "Fountain" :boostagram/value_sat_total 1000}
+                {:boostagram/app_name "fountain" :boostagram/value_sat_total 500}
+                {:boostagram/app_name "Zaprite" :boostagram/value_sat_total 0
+                 :boostagram/amount_fiat_cents 500}
+                {:boostagram/app_name nil :boostagram/value_sat_total 10}
+                {:boostagram/app_name "lncli" :boostagram/value_sat_total 5}]
+        rows (reports/app-breakdown boosts)]
+    (testing "case variants fold into one row"
+      (is (= 2 (:boosts (first (filter #(= "Fountain" (:app %)) rows))))))
+    (testing "rails and junk are labelled, not merged into players"
+      (is (= :rail (:bucket (first (filter #(= "Zaprite" (:app %)) rows)))))
+      (is (= :junk (:bucket (first (filter #(= "lncli" (:app %)) rows))))))
+    (testing "missing is its own bucket and nothing is dropped"
+      (is (= 5 (reduce + (map :boosts rows))) "every boost is accounted for"))))
+
+(deftest test-app-section-states-the-denominator
+  (let [rows (reports/app-breakdown [{:boostagram/app_name "Fountain" :boostagram/value_sat_total 100}
+                                     {:boostagram/app_name "Fountain" :boostagram/value_sat_total 100}
+                                     {:boostagram/app_name "Podverse" :boostagram/value_sat_total 100}])
+        md (reports/format-app-section rows 3)]
+    (is (str/includes? md "3 boosts total"))
+    (is (str/includes? md "66.7%"))
+    (is (not (str/includes? md "avg")) "no per-app averages")))
