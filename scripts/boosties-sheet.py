@@ -139,7 +139,8 @@ def sheet(payload, campaign=None, aliases_revision=None, args_until=None, resume
       f"{usd(t['fiat']['fiat-cents'])}")
     w(f"+ Member-free: {fmt(t['members']['events'])} from {fmt(t['members']['people'])} people "
       f"(no amount by design)")
-    w(f"+ Streams: {fmt(t['streams']['events'])} events, {fmt(t['streams']['sats'])} sats")
+    w(f"+ Streams: {fmt(t['streams']['events'])} events from {fmt(t['streams']['people'])} streamers, "
+      f"{fmt(t['streams']['sats'])} sats")
     w(f"+ Anonymous bucket (money counts, never ranked): {fmt(payload['anonymous']['events'])} events, "
       f"{fmt(payload['anonymous']['sats'])} sats, {usd(payload['anonymous']['fiat-cents'])}")
     w("")

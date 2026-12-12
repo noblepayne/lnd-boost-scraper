@@ -84,7 +84,7 @@ Cutoff: ___ (from /tmp/boosties-live.md header)
 + Biggest single sat boost: ___ (___ sats)___
 + Biggest single fiat boost: ___ ($___)
 + Most-boosted episode: ___ (___ boosts)
-+ Streams: ___ sats from ___ streamers
++ Streams: ___ sats from ___ streamers (___ events)
 + Totals: ___ boosts from ___ people, ___ sats · fiat ___ from ___ people, $___
 + 700 club (subset of the year, not additional): $___ raised, ___ contributions
 ```
