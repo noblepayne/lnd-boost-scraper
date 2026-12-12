@@ -53,7 +53,7 @@ def row(r, key, each=lambda v: fmt(v)):
     return f"+ {r['handle']}: {each(r[key])}  ({plural(r['count'], 'boost')})"
 
 
-def sheet(payload, campaign=None, aliases_revision=None, args_until=None):
+def sheet(payload, campaign=None, aliases_revision=None, args_until=None, resumed=False):
     out = []
     w = out.append
 
@@ -61,7 +61,8 @@ def sheet(payload, campaign=None, aliases_revision=None, args_until=None):
     w("")
     show = payload.get("show-regex", ".*")
     w(f"+ Show: `{show}`")
-    w(f"+ Window: {ts(payload['since'])} → **{ts(payload['until'])}** (frozen)")
+    w(f"+ Window: {ts(payload['since'])} → **{ts(payload['until'])}** (frozen"
+      + (", resumed from the last cutoff" if resumed else "") + ")")
     w(f"+ Sats and fiat are separate rails and are never added together.")
     if aliases_revision:
         w(f"+ Identity aliases: `{aliases_revision}`")
@@ -131,7 +132,7 @@ def sheet(payload, campaign=None, aliases_revision=None, args_until=None):
 
     # --- totals ----------------------------------------------------------
     t = payload["totals"]
-    w("## Year totals")
+    w("## Totals for the window above")
     w(f"+ Boosts: {fmt(t['boosts']['events'])} from {fmt(t['boosts']['people'])} people, "
       f"{fmt(t['boosts']['sats'])} sats")
     w(f"+ Fiat: {fmt(t['fiat']['events'])} from {fmt(t['fiat']['people'])} people, "
@@ -170,15 +171,68 @@ def sheet(payload, campaign=None, aliases_revision=None, args_until=None):
     return "\n".join(out) + "\n"
 
 
+def read_ledger(path):
+    try:
+        with open(path) as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return {}
+
+
+def record_cutoff(path, payload, show):
+    """Persist this run's cutoff so the next Boosties starts where this one ended.
+
+    The award show happens weeks before Dec 31, so the next period cannot start
+    on Jan 1 without double-counting or losing the gap. The cutoff is the seam,
+    and it is written to disk, not remembered.
+    """
+    ledger = read_ledger(path)
+    entry = {
+        "cutoff": payload["until"],
+        "cutoff_local": ts(payload["until"]),
+        "since": payload["since"],
+        "show": show,
+        "identity_revision": payload.get("identity-revision"),
+        "recorded": ts(int(__import__("time").time())),
+    }
+    history = [h for h in ledger.get("history", []) if h.get("cutoff") != entry["cutoff"]]
+    ledger.update(entry)
+    ledger["history"] = (history + [entry])[-20:]
+    with open(path, "w") as fh:
+        json.dump(ledger, fh, indent=1, sort_keys=True)
+    return entry
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--show", default="lup")
     ap.add_argument("--until", type=int, default=None, help="freeze the window at this epoch")
     ap.add_argument("--campaign", default=None, help="campaign slug to report as a subset")
+    ap.add_argument("--since", default=None,
+                    help="window start: an epoch, or 'auto' to resume from the recorded cutoff")
+    ap.add_argument("--record", action="store_true",
+                    help="record this run's cutoff for the next Boosties")
+    ap.add_argument("--ledger",
+                    default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                         "..", "docs", "boosties-cutoff.json"),
+                    help="where the cutoff is recorded")
     ap.add_argument("--out", default="/tmp/boosties")
     args = ap.parse_args()
 
+    since = args.since
+    resumed = False
+    if since == "auto":
+        recorded = read_ledger(args.ledger).get("cutoff")
+        if not recorded:
+            sys.exit(f"no cutoff recorded in {args.ledger}; run once with --record")
+        since = recorded
+        resumed = True
+    elif since is not None:
+        since = int(since)
+
     q = f"/api/v1/boosties?show={args.show}&limit=10"
+    if since:
+        q += f"&since={int(since)}"
     if args.until:
         q += f"&until={args.until}"
     payload = fetch(q)
@@ -191,7 +245,14 @@ def main():
     # local checkout would name revision X while production merged with Y.
     revision = payload.get("identity-revision")
 
-    md = sheet(payload, campaign, revision, args.until)
+    md = sheet(payload, campaign, revision, args.until, resumed)
+
+    if args.record:
+        entry = record_cutoff(args.ledger, payload, args.show)
+        md += (f"\n## Cutoff recorded\n+ {entry['cutoff_local']} (epoch {entry['cutoff']})"
+               f"\n+ written to `{args.ledger}`; the next Boosties resumes here"
+               f" with `--since auto`.\n")
+        payload["recorded-cutoff"] = entry
 
     with open(f"{args.out}.json", "w") as fh:
         json.dump(payload, fh, indent=1, sort_keys=True)
