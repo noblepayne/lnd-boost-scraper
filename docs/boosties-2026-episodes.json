@@ -1,0 +1,400 @@
+{
+ "generated": "2026-12-10",
+ "show": "LINUX Unplugged",
+ "window": "2026-01-01 through pull",
+ "source": "lnd-boost-scraper query proxy + LUP RSS",
+ "notes": [
+  "boosts = boost action only (no streams)",
+  "people = distinct senders on that episode",
+  "sats = sum of value_sat_total; fiat boosts carry 0 sats",
+  "summaries come from the feed description, cut at the sponsor block"
+ ],
+ "most_boosted": [
+  {
+   "episode": "671: Windows Without Windows",
+   "number": 671,
+   "boosts": 49,
+   "sats": 196865,
+   "people": 38,
+   "identified": true,
+   "title": "671: Windows Without Windows",
+   "summary": "We found the best way for a Linux user to manage Windows: keep it remote, keep it contained, and touch the desktop as little as possible."
+  },
+  {
+   "episode": "695: Crouching Echo, Hidden Mouse",
+   "number": 695,
+   "boosts": 32,
+   "sats": 184649,
+   "people": 27,
+   "identified": true,
+   "title": "695: Crouching Echo, Hidden Mouse",
+   "summary": "Two weeks with Valve\u2019s Steam Frame reveal where it shines or falls short. Then we boot Alexa off an old Echo Show to put Home Assistant in charge; LCARS included."
+  },
+  {
+   "episode": "679: The Last Shutdown",
+   "number": 679,
+   "boosts": 31,
+   "sats": 604348,
+   "people": 22,
+   "identified": true,
+   "title": "679: The Last Shutdown",
+   "summary": "An old Linux box powers down for the last time as we unwind its history, and the entire show, back to the beginning."
+  },
+  {
+   "episode": "672: The Kernel Is Not a Museum",
+   "number": 672,
+   "boosts": 30,
+   "sats": 74034,
+   "people": 23,
+   "identified": true,
+   "title": "672: The Kernel Is Not a Museum",
+   "summary": "Your favorite open source projects have been busy. We round up the new releases worth knowing about, plus the big kernel changes headed your way soon."
+  },
+  {
+   "episode": "680: Go Hack Yourself",
+   "number": 680,
+   "boosts": 30,
+   "sats": 120440,
+   "people": 22,
+   "identified": true,
+   "title": "680: Go Hack Yourself",
+   "summary": "We turn HexStrike\u2019s red team agents loose on our systems, as OpenSSH warns that AI-assisted bug hunting is already changing the security race."
+  },
+  {
+   "episode": "684: You Ain't Ready For This Jelly",
+   "number": 684,
+   "boosts": 28,
+   "sats": 327917,
+   "people": 17,
+   "identified": true,
+   "title": "684: You Ain't Ready For This Jelly",
+   "summary": "We rebuild our media stack around Jellyfin 12, survive a major upgrade, and add self-hosted tools that make sharing with family and friends much better."
+  },
+  {
+   "episode": "685: Pool Party",
+   "number": 685,
+   "boosts": 25,
+   "sats": 88915,
+   "people": 20,
+   "identified": true,
+   "title": "685: Pool Party",
+   "summary": "We're turning our spare, scattered storage into one giant network drive. Good idea? Maybe."
+  },
+  {
+   "episode": "694: First Class Citizen",
+   "number": 694,
+   "boosts": 25,
+   "sats": 417859,
+   "people": 19,
+   "identified": true,
+   "title": "694: First Class Citizen",
+   "summary": "We daily drive System76's Thelio Prime and the new Dell XPS 14. Does paying the Linux premium save you from the tinker tax, or do you just get a fancy new tinker box?"
+  },
+  {
+   "episode": "690: The S in PHP is for Security",
+   "number": 690,
+   "boosts": 24,
+   "sats": 58064,
+   "people": 22,
+   "identified": true,
+   "title": "690: The S in PHP is for Security",
+   "summary": "A major PHP flaw puts servers everywhere at risk; so we hack ours. Meanwhile, open source helps debloat our smart TVs."
+  },
+  {
+   "episode": "693: Two Cities, One Linux",
+   "number": 693,
+   "boosts": 24,
+   "sats": 245735,
+   "people": 18,
+   "identified": true,
+   "title": "693: Two Cities, One Linux",
+   "summary": "From the hallway track at Texas Linux Fest to the builders at Ubuntu Summit in London, we bring you the people and projects shaping our Linux community."
+  },
+  {
+   "episode": "674: LAN Before Time",
+   "number": 674,
+   "boosts": 23,
+   "sats": 177000,
+   "people": 21,
+   "identified": true,
+   "title": "674: LAN Before Time",
+   "summary": "The kernel taketh away, so we bringeth back. We build an AppleTalk LAN, ditch TCP/IP, and give a legendary retro network protocol the send-off it deserves."
+  },
+  {
+   "episode": "678: Entropy Ain't Easy",
+   "number": 678,
+   "boosts": 22,
+   "sats": 446736,
+   "people": 15,
+   "identified": true,
+   "title": "678: Entropy Ain't Easy",
+   "summary": "Seven Linux kernels landed in one day. We sort out which belong in your homelab, and trace Linux\u2019s long, occasionally disastrous quest for truly random numbers."
+  }
+ ],
+ "most_supported": [
+  {
+   "episode": "688: Eyes on Deck",
+   "number": 688,
+   "boosts": 16,
+   "sats": 1364133,
+   "people": 15,
+   "identified": true,
+   "title": "688: Eyes on Deck",
+   "summary": "We've turned our Steam Deck into a security monitoring system; Monitor your property, identify people, pets, and vehicles with detailed daily intelligence briefings."
+  },
+  {
+   "episode": "687: Linux by Proxy",
+   "number": 687,
+   "boosts": 19,
+   "sats": 1299317,
+   "people": 18,
+   "identified": true,
+   "title": "687: Linux by Proxy",
+   "summary": "Millions of people may already be using Linux by proxy, so we went digging through their strange little cloud desktops to see if we can turn them into servers."
+  },
+  {
+   "episode": "668: --yolo",
+   "number": 668,
+   "boosts": 19,
+   "sats": 627016,
+   "people": 17,
+   "identified": true,
+   "title": "668: --yolo",
+   "summary": "Brent's been hacking smart speakers, Wes has a surprise, and Chris gives up on OpenClaw."
+  },
+  {
+   "episode": "679: The Last Shutdown",
+   "number": 679,
+   "boosts": 31,
+   "sats": 604348,
+   "people": 22,
+   "identified": true,
+   "title": "679: The Last Shutdown",
+   "summary": "An old Linux box powers down for the last time as we unwind its history, and the entire show, back to the beginning."
+  },
+  {
+   "episode": "656: Why KDE Linux Surprised Us",
+   "number": 656,
+   "boosts": 19,
+   "sats": 533496,
+   "people": 16,
+   "identified": true,
+   "title": "656: Why KDE Linux Surprised Us",
+   "summary": "We take KDE Linux for a spin and push it a little too far. Plus, a friend of the show stops by with a fresh tool: Nebula Commander."
+  },
+  {
+   "episode": "678: Entropy Ain't Easy",
+   "number": 678,
+   "boosts": 22,
+   "sats": 446736,
+   "people": 15,
+   "identified": true,
+   "title": "678: Entropy Ain't Easy",
+   "summary": "Seven Linux kernels landed in one day. We sort out which belong in your homelab, and trace Linux\u2019s long, occasionally disastrous quest for truly random numbers."
+  },
+  {
+   "episode": "663: The 99.8% Rescue",
+   "number": 663,
+   "boosts": 13,
+   "sats": 443389,
+   "people": 12,
+   "identified": true,
+   "title": "663: The 99.8% Rescue",
+   "summary": "We all have data to rescue, you just don't realize it yet. This week we build our own custom live rescue distros, recover real data, and show you how to make your own."
+  },
+  {
+   "episode": "694: First Class Citizen",
+   "number": 694,
+   "boosts": 25,
+   "sats": 417859,
+   "people": 19,
+   "identified": true,
+   "title": "694: First Class Citizen",
+   "summary": "We daily drive System76's Thelio Prime and the new Dell XPS 14. Does paying the Linux premium save you from the tinker tax, or do you just get a fancy new tinker box?"
+  },
+  {
+   "episode": "673: 8 Hidden Steam Machine Details",
+   "number": 673,
+   "boosts": 22,
+   "sats": 405403,
+   "people": 15,
+   "identified": true,
+   "title": "673: 8 Hidden Steam Machine Details",
+   "summary": "Eight details most people missed hint at the bigger Linux play behind Valve\u2019s new Steam Machine."
+  },
+  {
+   "episode": "Oops! All Picks",
+   "number": null,
+   "boosts": 1,
+   "sats": 400000,
+   "people": 1,
+   "identified": true,
+   "title": "Oops! All Picks",
+   "summary": ""
+  },
+  {
+   "episode": "676: Fork Around and Find Out",
+   "number": 676,
+   "boosts": 15,
+   "sats": 389411,
+   "people": 14,
+   "identified": true,
+   "title": "676: Fork Around and Find Out",
+   "summary": "Linus delivers a blunt verdict on AI in the Linux kernel, Chris finds the remote Linux desktop that finally works, and Brent gives his notes system a serious rebuild."
+  },
+  {
+   "episode": "689: First Kontact",
+   "number": 689,
+   "boosts": 20,
+   "sats": 334227,
+   "people": 19,
+   "identified": true,
+   "title": "689: First Kontact",
+   "summary": "A new documentary reveals KDE's 30-year underdog story. Plasma pioneer Aaron Seigo joins us to look back, and explore what's next with Plasma 6.8."
+  }
+ ],
+ "most_fiat": [
+  {
+   "episode": "680: Go Hack Yourself",
+   "number": 680,
+   "fiat_cents": 103000,
+   "usd": 1030.0,
+   "boosts": 30,
+   "people": 22,
+   "title": "680: Go Hack Yourself",
+   "summary": "We turn HexStrike\u2019s red team agents loose on our systems, as OpenSSH warns that AI-assisted bug hunting is already changing the security race."
+  },
+  {
+   "episode": "695: Crouching Echo, Hidden Mouse",
+   "number": 695,
+   "fiat_cents": 93685,
+   "usd": 936.85,
+   "boosts": 32,
+   "people": 27,
+   "title": "695: Crouching Echo, Hidden Mouse",
+   "summary": "Two weeks with Valve\u2019s Steam Frame reveal where it shines or falls short. Then we boot Alexa off an old Echo Show to put Home Assistant in charge; LCARS included."
+  },
+  {
+   "episode": "694: First Class Citizen",
+   "number": 694,
+   "fiat_cents": 85780,
+   "usd": 857.8,
+   "boosts": 25,
+   "people": 19,
+   "title": "694: First Class Citizen",
+   "summary": "We daily drive System76's Thelio Prime and the new Dell XPS 14. Does paying the Linux premium save you from the tinker tax, or do you just get a fancy new tinker box?"
+  },
+  {
+   "episode": "696: Pickled Picks for Picky People",
+   "number": 696,
+   "fiat_cents": 30000,
+   "usd": 300.0,
+   "boosts": 8,
+   "people": 7,
+   "title": "696: Pickled Picks for Picky People",
+   "summary": "We've collected too many picks... so we made an end-of-year Pickstravaganza!"
+  },
+  {
+   "episode": "682: Oops! All Shells!",
+   "number": 682,
+   "fiat_cents": 26000,
+   "usd": 260.0,
+   "boosts": 21,
+   "people": 17,
+   "title": "682: Oops! All Shells!",
+   "summary": "Quickshell is rising, and bringing with it a new wave of customizable Linux desktops, community-built plugins, and serious funding."
+  },
+  {
+   "episode": "684: You Ain't Ready For This Jelly",
+   "number": 684,
+   "fiat_cents": 25500,
+   "usd": 255.0,
+   "boosts": 28,
+   "people": 17,
+   "title": "684: You Ain't Ready For This Jelly",
+   "summary": "We rebuild our media stack around Jellyfin 12, survive a major upgrade, and add self-hosted tools that make sharing with family and friends much better."
+  },
+  {
+   "episode": "689: First Kontact",
+   "number": 689,
+   "fiat_cents": 24100,
+   "usd": 241.0,
+   "boosts": 20,
+   "people": 19,
+   "title": "689: First Kontact",
+   "summary": "A new documentary reveals KDE's 30-year underdog story. Plasma pioneer Aaron Seigo joins us to look back, and explore what's next with Plasma 6.8."
+  },
+  {
+   "episode": "672: The Kernel Is Not a Museum",
+   "number": 672,
+   "fiat_cents": 23000,
+   "usd": 230.0,
+   "boosts": 30,
+   "people": 23,
+   "title": "672: The Kernel Is Not a Museum",
+   "summary": "Your favorite open source projects have been busy. We round up the new releases worth knowing about, plus the big kernel changes headed your way soon."
+  },
+  {
+   "episode": "681: Ain\u2019t Nothing But a Syncthing",
+   "number": 681,
+   "fiat_cents": 22345,
+   "usd": 223.45,
+   "boosts": 21,
+   "people": 18,
+   "title": "681: Ain\u2019t Nothing But a Syncthing",
+   "summary": "Syncthing saves the day in an unexpected way, and we dig into what\u2019s new in Linux 7.2."
+  },
+  {
+   "episode": "690: The S in PHP is for Security",
+   "number": 690,
+   "fiat_cents": 20500,
+   "usd": 205.0,
+   "boosts": 24,
+   "people": 22,
+   "title": "690: The S in PHP is for Security",
+   "summary": "A major PHP flaw puts servers everywhere at risk; so we hack ours. Meanwhile, open source helps debloat our smart TVs."
+  },
+  {
+   "episode": "679: The Last Shutdown",
+   "number": 679,
+   "fiat_cents": 16500,
+   "usd": 165.0,
+   "boosts": 31,
+   "people": 22,
+   "title": "679: The Last Shutdown",
+   "summary": "An old Linux box powers down for the last time as we unwind its history, and the entire show, back to the beginning."
+  },
+  {
+   "episode": "693: Two Cities, One Linux",
+   "number": 693,
+   "fiat_cents": 14700,
+   "usd": 147.0,
+   "boosts": 24,
+   "people": 18,
+   "title": "693: Two Cities, One Linux",
+   "summary": "From the hallway track at Texas Linux Fest to the builders at Ubuntu Summit in London, we bring you the people and projects shaping our Linux community."
+  }
+ ],
+ "unidentified_excluded": [
+  {
+   "episode": "Untitled Episode",
+   "number": null,
+   "boosts": 13,
+   "sats": 1188088,
+   "people": 8,
+   "identified": false,
+   "title": "Untitled Episode",
+   "summary": ""
+  },
+  {
+   "episode": "",
+   "number": null,
+   "boosts": 50,
+   "sats": 1272843,
+   "people": 27,
+   "identified": false,
+   "title": "(no label)",
+   "summary": ""
+  }
+ ]
+}

@@ -140,8 +140,8 @@
   (insert! [{:sender "alice" :sats 1000}
             {:sender "carol" :action "stream" :sats 10}])
   (let [p (boosties/payload *conn* {:regex "(?i).*unplugged.*" :limit 5})]
-    (testing "streams have their own board"
-      (is (= ["carol"] (mapv :handle (get-in p [:streams :by-sats])))))
+    (testing "streams are counted but no longer ranked"
+      (is (nil? (:streams p)) "no streamer leaderboard in the payload"))
     (testing "combined v4v includes streams but not fiat"
       (is (= 1010 (get-in p [:totals :combined :sats])))
       (is (= 2 (get-in p [:totals :combined :events]))))))

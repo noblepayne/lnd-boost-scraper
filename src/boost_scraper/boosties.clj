@@ -15,9 +15,13 @@
    - sats    : on-chain/Lightning sat boosts (integer sats)
    - fiat    : dollar-denominated web boosts (integer cents, shown as USD)
    - members : member-free boosts (presence, no per-boost value)
-   - streams : ambient listen-through (sats)
    - biggest : the single largest boost on each rail, never compared across them
    - episodes: most-boosted episode by count, unknown/untitled excluded
+
+   Streams are counted in totals (they are real sats) but deliberately NOT
+   ranked: the segment has no streamer leaderboard. Removing it kept the
+   ambient listen-through in the combined figure while dropping a board nobody
+   reads.
 
    Sats and fiat are never summed. USD is cents/100 exactly (no price feed), so
    the segment cannot drift with the BTC rate."
@@ -288,8 +292,6 @@
             :by-count (vec (rank (ranked fiat-rows) :count limit))}
      :members {:by-count (vec (rank (ranked member-rows) :count limit))
                :by-weeks (vec (rank (ranked member-rows) :weeks limit))}
-     :streams {:by-sats (vec (rank (ranked stream-rows) :sats limit))
-               :by-count (vec (rank (ranked stream-rows) :count limit))}
      :biggest {:sats (biggest sat-boosts :contribution/sats)
                :fiat (biggest fiat-boosts :contribution/fiat-cents)}
      :episodes (by-episode contributions limit)

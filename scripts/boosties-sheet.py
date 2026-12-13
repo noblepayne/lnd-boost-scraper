@@ -101,12 +101,6 @@ def sheet(payload, campaign=None, aliases_revision=None, args_until=None, resume
         w(f"+ **Tie at {ties[0]['weeks']} weeks** — call it on air")
     w("")
 
-    # --- streams ---------------------------------------------------------
-    w("## Streams (ambient, sats)")
-    for r in payload["streams"]["by-sats"]:
-        w(f"+ {r['handle']}: {fmt(r['sats'])} sats  ({plural(r['count'], 'stream')})")
-    w("")
-
     # --- biggest ---------------------------------------------------------
     w("## Biggest single boost (per rail — not comparable)")
     b = payload.get("biggest", {})
